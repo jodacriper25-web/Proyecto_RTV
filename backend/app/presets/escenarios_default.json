@@ -1,0 +1,53 @@
+{
+  "_nota": "Parámetros SUPUESTOS para arrancar; deben calibrarse con datos de campo o fuentes citables.",
+  "simulacion": {
+    "apertura": "08:00",
+    "cierre_admision": "17:00",
+    "replicas": 80,
+    "semilla": 12345,
+    "confianza": 0.95,
+    "paso_serie_min": 5
+  },
+  "llegadas": {
+    "tipo": "nhpp",
+    "tramos": [
+      { "desde_min": 0,   "hasta_min": 120, "lambda_h": 14 },
+      { "desde_min": 120, "hasta_min": 300, "lambda_h": 10 },
+      { "desde_min": 300, "hasta_min": 420, "lambda_h": 8 },
+      { "desde_min": 420, "hasta_min": 540, "lambda_h": 10 }
+    ]
+  },
+  "vehiculos": { "prob_diesel": 0.30 },
+  "abandono": {
+    "activo": true,
+    "paciencia": { "dist": "exponencial", "media": 30 },
+    "balking_umbral": 15
+  },
+  "_estaciones_base": "caja 1 · visual 2 · frenos 1 · gases 1",
+  "escenarios": [
+    { "id": "A", "nombre": "Base", "descripcion": "Configuración actual: 1 caja, 2 inspectores visuales, 1 frenómetro, 1 analizador de gases",
+      "estaciones": "@base" },
+    { "id": "B", "nombre": "+1 Gases", "descripcion": "Se agrega un segundo equipo de gases",
+      "estaciones": "@base", "cambios": { "gases": 2 } },
+    { "id": "C", "nombre": "+1 Gases +1 Frenos", "descripcion": "Se agrega un equipo de gases y un frenómetro",
+      "estaciones": "@base", "cambios": { "gases": 2, "frenos": 2 } },
+    { "id": "D", "nombre": "+1 Caja", "descripcion": "Se agrega una segunda caja (no ataca el cuello de botella)",
+      "estaciones": "@base", "cambios": { "caja": 2 } }
+  ],
+  "estaciones_base": [
+    { "id": "caja", "nombre": "Caja", "servidores": 1, "buffer": null,
+      "servicio": { "dist": "triangular", "min": 1.5, "moda": 2.5, "max": 5 } },
+    { "id": "visual", "nombre": "Inspección visual", "servidores": 2, "buffer": 2,
+      "servicio": { "dist": "lognormal", "media": 6, "desv": 1.5 } },
+    { "id": "frenos", "nombre": "Frenos", "servidores": 1, "buffer": 2,
+      "servicio": { "dist": "triangular", "min": 3, "moda": 4, "max": 7 } },
+    { "id": "gases", "nombre": "Gases", "servidores": 1, "buffer": 2,
+      "servicio": { "dist": "por_combustible",
+                    "gasolina": { "dist": "triangular", "min": 3, "moda": 4, "max": 6 },
+                    "diesel":   { "dist": "triangular", "min": 5, "moda": 7, "max": 10 } } }
+  ],
+  "comparacion": {
+    "pesos": { "tiempo_sistema": 0.30, "tasa_abandono": 0.30, "espera_promedio": 0.20,
+               "espera_maxima": 0.10, "cola_promedio": 0.10 }
+  }
+}

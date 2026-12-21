@@ -1,0 +1,1548 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "RTV-Sim API",
+    "description": "Simulación de eventos discretos de un centro de revisión técnica vehicular (caja, inspección visual, frenos, gases) con abandono, bloqueo y comparación de escenarios.",
+    "version": "1.0"
+  },
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "tags": [
+          "simulación"
+        ],
+        "summary": "Health",
+        "operationId": "health_api_v1_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Health Api V1 Health Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/defaults": {
+      "get": {
+        "tags": [
+          "simulación"
+        ],
+        "summary": "Defaults",
+        "description": "Configuración inicial editable desde la app (parámetros supuestos y 4 escenarios).",
+        "operationId": "defaults_api_v1_defaults_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompareRequest"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/simulate": {
+      "post": {
+        "tags": [
+          "simulación"
+        ],
+        "summary": "Simulate",
+        "operationId": "simulate_api_v1_simulate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimulateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/compare": {
+      "post": {
+        "tags": [
+          "simulación"
+        ],
+        "summary": "Compare",
+        "operationId": "compare_api_v1_compare_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompareRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompareResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Abandono": {
+        "properties": {
+          "activo": {
+            "type": "boolean",
+            "title": "Activo",
+            "default": true
+          },
+          "paciencia": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Exponencial"
+              },
+              {
+                "$ref": "#/components/schemas/Triangular"
+              },
+              {
+                "$ref": "#/components/schemas/Lognormal"
+              },
+              {
+                "$ref": "#/components/schemas/Erlang"
+              },
+              {
+                "$ref": "#/components/schemas/Uniforme"
+              },
+              {
+                "$ref": "#/components/schemas/NormalTruncada"
+              },
+              {
+                "$ref": "#/components/schemas/Determinista"
+              }
+            ],
+            "title": "Paciencia",
+            "description": "Tiempo máximo que un vehículo tolera en la cola de entrada (min)",
+            "discriminator": {
+              "propertyName": "dist",
+              "mapping": {
+                "determinista": "#/components/schemas/Determinista",
+                "erlang": "#/components/schemas/Erlang",
+                "exponencial": "#/components/schemas/Exponencial",
+                "lognormal": "#/components/schemas/Lognormal",
+                "normal_trunc": "#/components/schemas/NormalTruncada",
+                "triangular": "#/components/schemas/Triangular",
+                "uniforme": "#/components/schemas/Uniforme"
+              }
+            }
+          },
+          "balking_umbral": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 500.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Balking Umbral",
+            "description": "Si la cola de entrada tiene >= umbral vehículos, el que llega desiste. null = desactivado"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Abandono"
+      },
+      "ComparacionCfg": {
+        "properties": {
+          "pesos": {
+            "$ref": "#/components/schemas/Pesos"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ComparacionCfg"
+      },
+      "ComparacionRes": {
+        "properties": {
+          "referencia": {
+            "type": "string",
+            "title": "Referencia",
+            "description": "Escenario base contra el que se miden las mejoras"
+          },
+          "ranking": {
+            "items": {
+              "$ref": "#/components/schemas/RankingItem"
+            },
+            "type": "array",
+            "title": "Ranking"
+          },
+          "mejor": {
+            "type": "string",
+            "title": "Mejor"
+          },
+          "empate_resuelto_por_recursos": {
+            "type": "boolean",
+            "title": "Empate Resuelto Por Recursos"
+          },
+          "diferencias": {
+            "items": {
+              "$ref": "#/components/schemas/Diferencia"
+            },
+            "type": "array",
+            "title": "Diferencias"
+          },
+          "cuello_botella": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/CuelloBotella"
+            },
+            "type": "object",
+            "title": "Cuello Botella"
+          },
+          "justificacion": {
+            "type": "string",
+            "title": "Justificacion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "referencia",
+          "ranking",
+          "mejor",
+          "empate_resuelto_por_recursos",
+          "diferencias",
+          "cuello_botella",
+          "justificacion"
+        ],
+        "title": "ComparacionRes"
+      },
+      "CompareRequest": {
+        "properties": {
+          "simulacion": {
+            "$ref": "#/components/schemas/SimulacionCfg"
+          },
+          "llegadas": {
+            "$ref": "#/components/schemas/Llegadas"
+          },
+          "vehiculos": {
+            "$ref": "#/components/schemas/Vehiculos"
+          },
+          "abandono": {
+            "$ref": "#/components/schemas/Abandono"
+          },
+          "escenarios": {
+            "items": {
+              "$ref": "#/components/schemas/Escenario"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "minItems": 2,
+            "title": "Escenarios"
+          },
+          "comparacion": {
+            "$ref": "#/components/schemas/ComparacionCfg"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "llegadas",
+          "escenarios"
+        ],
+        "title": "CompareRequest"
+      },
+      "CompareResponse": {
+        "properties": {
+          "escenarios": {
+            "items": {
+              "$ref": "#/components/schemas/EscenarioRes"
+            },
+            "type": "array",
+            "title": "Escenarios"
+          },
+          "comparacion": {
+            "$ref": "#/components/schemas/ComparacionRes"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "escenarios",
+          "comparacion",
+          "meta"
+        ],
+        "title": "CompareResponse"
+      },
+      "CuelloBotella": {
+        "properties": {
+          "estacion": {
+            "type": "string",
+            "title": "Estacion"
+          },
+          "utilizacion": {
+            "type": "number",
+            "title": "Utilizacion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "estacion",
+          "utilizacion"
+        ],
+        "title": "CuelloBotella"
+      },
+      "Determinista": {
+        "properties": {
+          "dist": {
+            "type": "string",
+            "const": "determinista",
+            "title": "Dist",
+            "default": "determinista"
+          },
+          "valor": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Valor"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "valor"
+        ],
+        "title": "Determinista"
+      },
+      "Diferencia": {
+        "properties": {
+          "metrica": {
+            "type": "string",
+            "title": "Metrica"
+          },
+          "a": {
+            "type": "string",
+            "title": "A"
+          },
+          "b": {
+            "type": "string",
+            "title": "B"
+          },
+          "media_a": {
+            "type": "number",
+            "title": "Media A"
+          },
+          "media_b": {
+            "type": "number",
+            "title": "Media B"
+          },
+          "dif_media": {
+            "type": "number",
+            "title": "Dif Media",
+            "description": "media(a) - media(b), pareada por réplica (CRN)"
+          },
+          "ic": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Ic"
+          },
+          "significativa": {
+            "type": "boolean",
+            "title": "Significativa"
+          },
+          "cambio_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cambio Pct",
+            "description": "(a - b) / b * 100; null si b = 0"
+          }
+        },
+        "type": "object",
+        "required": [
+          "metrica",
+          "a",
+          "b",
+          "media_a",
+          "media_b",
+          "dif_media",
+          "ic",
+          "significativa",
+          "cambio_pct"
+        ],
+        "title": "Diferencia"
+      },
+      "Erlang": {
+        "properties": {
+          "dist": {
+            "type": "string",
+            "const": "erlang",
+            "title": "Dist",
+            "default": "erlang"
+          },
+          "k": {
+            "type": "integer",
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "K",
+            "description": "Número de fases"
+          },
+          "media": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Media"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "k",
+          "media"
+        ],
+        "title": "Erlang"
+      },
+      "Escenario": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,32}$",
+            "title": "Id"
+          },
+          "nombre": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Nombre"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "estaciones": {
+            "items": {
+              "$ref": "#/components/schemas/Estacion"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Estaciones"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "nombre",
+          "estaciones"
+        ],
+        "title": "Escenario"
+      },
+      "EscenarioRes": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "servidores_totales": {
+            "type": "integer",
+            "title": "Servidores Totales"
+          },
+          "metricas": {
+            "$ref": "#/components/schemas/MetricasGlobales"
+          },
+          "por_estacion": {
+            "items": {
+              "$ref": "#/components/schemas/EstacionRes"
+            },
+            "type": "array",
+            "title": "Por Estacion"
+          },
+          "series": {
+            "$ref": "#/components/schemas/Series"
+          },
+          "precision": {
+            "$ref": "#/components/schemas/Precision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nombre",
+          "servidores_totales",
+          "metricas",
+          "por_estacion",
+          "series",
+          "precision"
+        ],
+        "title": "EscenarioRes"
+      },
+      "Estacion": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,32}$",
+            "title": "Id"
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
+          "servidores": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Servidores"
+          },
+          "buffer": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 200.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buffer",
+            "description": "Espacios de espera delante de la estación. null = ilimitado (sin bloqueo aguas arriba)"
+          },
+          "servicio": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Exponencial"
+              },
+              {
+                "$ref": "#/components/schemas/Triangular"
+              },
+              {
+                "$ref": "#/components/schemas/Lognormal"
+              },
+              {
+                "$ref": "#/components/schemas/Erlang"
+              },
+              {
+                "$ref": "#/components/schemas/Uniforme"
+              },
+              {
+                "$ref": "#/components/schemas/NormalTruncada"
+              },
+              {
+                "$ref": "#/components/schemas/Determinista"
+              },
+              {
+                "$ref": "#/components/schemas/PorCombustible"
+              }
+            ],
+            "title": "Servicio",
+            "discriminator": {
+              "propertyName": "dist",
+              "mapping": {
+                "determinista": "#/components/schemas/Determinista",
+                "erlang": "#/components/schemas/Erlang",
+                "exponencial": "#/components/schemas/Exponencial",
+                "lognormal": "#/components/schemas/Lognormal",
+                "normal_trunc": "#/components/schemas/NormalTruncada",
+                "por_combustible": "#/components/schemas/PorCombustible",
+                "triangular": "#/components/schemas/Triangular",
+                "uniforme": "#/components/schemas/Uniforme"
+              }
+            }
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "servidores",
+          "servicio"
+        ],
+        "title": "Estacion"
+      },
+      "EstacionRes": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "servidores_n": {
+            "type": "integer",
+            "title": "Servidores N"
+          },
+          "buffer": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buffer"
+          },
+          "atendidos": {
+            "$ref": "#/components/schemas/Estimado"
+          },
+          "espera_promedio_min": {
+            "$ref": "#/components/schemas/Estimado"
+          },
+          "espera_maxima_min": {
+            "$ref": "#/components/schemas/Estimado"
+          },
+          "cola_promedio": {
+            "$ref": "#/components/schemas/Estimado"
+          },
+          "cola_maxima": {
+            "$ref": "#/components/schemas/Estimado"
+          },
+          "utilizacion": {
+            "$ref": "#/components/schemas/Estimado"
+          },
+          "fraccion_bloqueo": {
+            "$ref": "#/components/schemas/Estimado"
+          },
+          "carga_teorica": {
+            "type": "number",
+            "title": "Carga Teorica",
+            "description": "rho = lambda_media * E[S] / c (indicador de estabilidad)"
+          },
+          "servidores": {
+            "items": {
+              "$ref": "#/components/schemas/ServidorRes"
+            },
+            "type": "array",
+            "title": "Servidores"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nombre",
+          "servidores_n",
+          "buffer",
+          "atendidos",
+          "espera_promedio_min",
+          "espera_maxima_min",
+          "cola_promedio",
+          "cola_maxima",
+          "utilizacion",
+          "fraccion_bloqueo",
+          "carga_teorica",
+          "servidores"
+        ],
+        "title": "EstacionRes"
+      },
+      "Estimado": {
+        "properties": {
+          "media": {
+            "type": "number",
+            "title": "Media"
+          },
+          "ic": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Ic",
+            "description": "Intervalo de confianza t-Student para la media"
+          },
+          "desv": {
+            "type": "number",
+            "title": "Desv",
+            "description": "Desviación estándar muestral entre réplicas"
+          },
+          "min": {
+            "type": "number",
+            "title": "Min"
+          },
+          "max": {
+            "type": "number",
+            "title": "Max"
+          }
+        },
+        "type": "object",
+        "required": [
+          "media",
+          "ic",
+          "desv",
+          "min",
+          "max"
+        ],
+        "title": "Estimado",
+        "description": "Estimación sobre R réplicas independientes."
+      },
+      "Exponencial": {
+        "properties": {
+          "dist": {
+            "type": "string",
+            "const": "exponencial",
+            "title": "Dist",
+            "default": "exponencial"
+          },
+          "media": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Media",
+            "description": "Media (min)"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "media"
+        ],
+        "title": "Exponencial"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "Histograma": {
+        "properties": {
+          "bordes": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Bordes"
+          },
+          "frecuencias": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Frecuencias"
+          }
+        },
+        "type": "object",
+        "required": [
+          "bordes",
+          "frecuencias"
+        ],
+        "title": "Histograma"
+      },
+      "Llegadas": {
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "nhpp",
+              "poisson"
+            ],
+            "title": "Tipo",
+            "default": "nhpp"
+          },
+          "tramos": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Tramo"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tramos",
+            "description": "Solo para tipo 'nhpp'"
+          },
+          "lambda_h": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lambda H",
+            "description": "Solo para tipo 'poisson'"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Llegadas"
+      },
+      "Lognormal": {
+        "properties": {
+          "dist": {
+            "type": "string",
+            "const": "lognormal",
+            "title": "Dist",
+            "default": "lognormal"
+          },
+          "media": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Media"
+          },
+          "desv": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Desv"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "media",
+          "desv"
+        ],
+        "title": "Lognormal",
+        "description": "Parametrizada por la media y desviación de la variable (no del logaritmo)."
+      },
+      "Meta": {
+        "properties": {
+          "version_api": {
+            "type": "string",
+            "title": "Version Api",
+            "default": "1.0"
+          },
+          "semilla": {
+            "type": "integer",
+            "title": "Semilla"
+          },
+          "replicas": {
+            "type": "integer",
+            "title": "Replicas"
+          },
+          "confianza": {
+            "type": "number",
+            "title": "Confianza"
+          },
+          "horizonte_min": {
+            "type": "number",
+            "title": "Horizonte Min"
+          },
+          "duracion_calculo_ms": {
+            "type": "number",
+            "title": "Duracion Calculo Ms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "semilla",
+          "replicas",
+          "confianza",
+          "horizonte_min",
+          "duracion_calculo_ms"
+        ],
+        "title": "Meta"
+      },
+      "MetricasGlobales": {
+        "properties": {
+          "llegadas": {
+            "$ref": "#/components/schemas/Estimado"
+          },
+          "atendidos": {
+            "$ref": "#/components/schemas/Estimado"
+          },
+          "abandonos": {
+            "$ref": "#/components/schemas/Estimado"
+          },
+          "abandonos_reneging": {
+            "$ref": "#/components/schemas/Estimado"
+          },
+          "abandonos_balking": {
+            "$ref": "#/components/schemas/Estimado"
+          },
+          "tasa_abandono": {
+            "$ref": "#/components/schemas/Estimado",
+            "description": "abandonos / llegadas (0..1)"
+          },
+          "espera_promedio_min": {
+            "$ref": "#/components/schemas/Estimado",
+            "description": "Suma de esperas en cola de los vehículos atendidos"
+          },
+          "espera_maxima_min": {
+            "$ref": "#/components/schemas/Estimado"
+          },
+          "tiempo_sistema_promedio_min": {
+            "$ref": "#/components/schemas/Estimado",
+            "description": "Salida - llegada de los vehículos atendidos"
+          },
+          "bloqueo_promedio_min": {
+            "$ref": "#/components/schemas/Estimado",
+            "description": "Tiempo medio que un vehículo atendido pasó bloqueado"
+          },
+          "cola_promedio": {
+            "$ref": "#/components/schemas/Estimado",
+            "description": "Vehículos en cola (todas las estaciones), promedio ponderado en el tiempo"
+          },
+          "cola_maxima": {
+            "$ref": "#/components/schemas/Estimado"
+          },
+          "tiempo_total_sim_min": {
+            "$ref": "#/components/schemas/Estimado",
+            "description": "max(cierre de admisión, salida del último vehículo)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "llegadas",
+          "atendidos",
+          "abandonos",
+          "abandonos_reneging",
+          "abandonos_balking",
+          "tasa_abandono",
+          "espera_promedio_min",
+          "espera_maxima_min",
+          "tiempo_sistema_promedio_min",
+          "bloqueo_promedio_min",
+          "cola_promedio",
+          "cola_maxima",
+          "tiempo_total_sim_min"
+        ],
+        "title": "MetricasGlobales"
+      },
+      "NormalTruncada": {
+        "properties": {
+          "dist": {
+            "type": "string",
+            "const": "normal_trunc",
+            "title": "Dist",
+            "default": "normal_trunc"
+          },
+          "media": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Media"
+          },
+          "desv": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Desv"
+          },
+          "min": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Min",
+            "default": 0.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "media",
+          "desv"
+        ],
+        "title": "NormalTruncada",
+        "description": "Normal truncada por la izquierda en `min` (por defecto 0): se re-muestrea por rechazo."
+      },
+      "Pesos": {
+        "properties": {
+          "tiempo_sistema": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Tiempo Sistema",
+            "default": 0.3
+          },
+          "tasa_abandono": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Tasa Abandono",
+            "default": 0.3
+          },
+          "espera_promedio": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Espera Promedio",
+            "default": 0.2
+          },
+          "espera_maxima": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Espera Maxima",
+            "default": 0.1
+          },
+          "cola_promedio": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Cola Promedio",
+            "default": 0.1
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Pesos",
+        "description": "Pesos del puntaje compuesto (todas las métricas: menor es mejor)."
+      },
+      "PorCombustible": {
+        "properties": {
+          "dist": {
+            "type": "string",
+            "const": "por_combustible",
+            "title": "Dist",
+            "default": "por_combustible"
+          },
+          "gasolina": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Exponencial"
+              },
+              {
+                "$ref": "#/components/schemas/Triangular"
+              },
+              {
+                "$ref": "#/components/schemas/Lognormal"
+              },
+              {
+                "$ref": "#/components/schemas/Erlang"
+              },
+              {
+                "$ref": "#/components/schemas/Uniforme"
+              },
+              {
+                "$ref": "#/components/schemas/NormalTruncada"
+              },
+              {
+                "$ref": "#/components/schemas/Determinista"
+              }
+            ],
+            "title": "Gasolina",
+            "discriminator": {
+              "propertyName": "dist",
+              "mapping": {
+                "determinista": "#/components/schemas/Determinista",
+                "erlang": "#/components/schemas/Erlang",
+                "exponencial": "#/components/schemas/Exponencial",
+                "lognormal": "#/components/schemas/Lognormal",
+                "normal_trunc": "#/components/schemas/NormalTruncada",
+                "triangular": "#/components/schemas/Triangular",
+                "uniforme": "#/components/schemas/Uniforme"
+              }
+            }
+          },
+          "diesel": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Exponencial"
+              },
+              {
+                "$ref": "#/components/schemas/Triangular"
+              },
+              {
+                "$ref": "#/components/schemas/Lognormal"
+              },
+              {
+                "$ref": "#/components/schemas/Erlang"
+              },
+              {
+                "$ref": "#/components/schemas/Uniforme"
+              },
+              {
+                "$ref": "#/components/schemas/NormalTruncada"
+              },
+              {
+                "$ref": "#/components/schemas/Determinista"
+              }
+            ],
+            "title": "Diesel",
+            "discriminator": {
+              "propertyName": "dist",
+              "mapping": {
+                "determinista": "#/components/schemas/Determinista",
+                "erlang": "#/components/schemas/Erlang",
+                "exponencial": "#/components/schemas/Exponencial",
+                "lognormal": "#/components/schemas/Lognormal",
+                "normal_trunc": "#/components/schemas/NormalTruncada",
+                "triangular": "#/components/schemas/Triangular",
+                "uniforme": "#/components/schemas/Uniforme"
+              }
+            }
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "gasolina",
+          "diesel"
+        ],
+        "title": "PorCombustible",
+        "description": "Tiempo de servicio que depende del combustible del vehículo (p. ej. estación de gases)."
+      },
+      "Precision": {
+        "properties": {
+          "metrica": {
+            "type": "string",
+            "title": "Metrica"
+          },
+          "semiamplitud_relativa": {
+            "type": "number",
+            "title": "Semiamplitud Relativa"
+          },
+          "objetivo": {
+            "type": "number",
+            "title": "Objetivo"
+          },
+          "replicas_recomendadas": {
+            "type": "integer",
+            "title": "Replicas Recomendadas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "metrica",
+          "semiamplitud_relativa",
+          "objetivo",
+          "replicas_recomendadas"
+        ],
+        "title": "Precision"
+      },
+      "RankingItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "puntaje": {
+            "type": "number",
+            "title": "Puntaje",
+            "description": "0 = mejor en todo, 1 = peor en todo"
+          },
+          "servidores_totales": {
+            "type": "integer",
+            "title": "Servidores Totales"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nombre",
+          "puntaje",
+          "servidores_totales"
+        ],
+        "title": "RankingItem"
+      },
+      "SerieCola": {
+        "properties": {
+          "t_min": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "T Min"
+          },
+          "total": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Total"
+          },
+          "por_estacion": {
+            "additionalProperties": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Por Estacion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "t_min",
+          "total",
+          "por_estacion"
+        ],
+        "title": "SerieCola"
+      },
+      "Series": {
+        "properties": {
+          "cola_vs_tiempo": {
+            "$ref": "#/components/schemas/SerieCola",
+            "description": "Promedio entre réplicas de la cola en cada instante"
+          },
+          "histograma_espera": {
+            "$ref": "#/components/schemas/Histograma",
+            "description": "Espera total de los vehículos atendidos, todas las réplicas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cola_vs_tiempo",
+          "histograma_espera"
+        ],
+        "title": "Series"
+      },
+      "ServidorRes": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "utilizacion": {
+            "$ref": "#/components/schemas/Estimado",
+            "description": "Fracción del tiempo atendiendo"
+          },
+          "fraccion_bloqueo": {
+            "$ref": "#/components/schemas/Estimado",
+            "description": "Fracción del tiempo ocupado pero bloqueado"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "utilizacion",
+          "fraccion_bloqueo"
+        ],
+        "title": "ServidorRes"
+      },
+      "SimulacionCfg": {
+        "properties": {
+          "apertura": {
+            "type": "string",
+            "title": "Apertura",
+            "description": "Hora de apertura HH:MM",
+            "default": "08:00"
+          },
+          "cierre_admision": {
+            "type": "string",
+            "title": "Cierre Admision",
+            "description": "Última hora en que se admiten vehículos HH:MM",
+            "default": "17:00"
+          },
+          "replicas": {
+            "type": "integer",
+            "maximum": 500.0,
+            "minimum": 1.0,
+            "title": "Replicas",
+            "default": 80
+          },
+          "semilla": {
+            "type": "integer",
+            "maximum": 4294967295.0,
+            "minimum": 0.0,
+            "title": "Semilla",
+            "default": 12345
+          },
+          "confianza": {
+            "type": "number",
+            "exclusiveMaximum": 1.0,
+            "exclusiveMinimum": 0.5,
+            "title": "Confianza",
+            "default": 0.95
+          },
+          "paso_serie_min": {
+            "type": "number",
+            "maximum": 60.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Paso Serie Min",
+            "description": "Resolución de las series temporales",
+            "default": 5.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SimulacionCfg"
+      },
+      "SimulateRequest": {
+        "properties": {
+          "simulacion": {
+            "$ref": "#/components/schemas/SimulacionCfg"
+          },
+          "llegadas": {
+            "$ref": "#/components/schemas/Llegadas"
+          },
+          "vehiculos": {
+            "$ref": "#/components/schemas/Vehiculos"
+          },
+          "abandono": {
+            "$ref": "#/components/schemas/Abandono"
+          },
+          "escenario": {
+            "$ref": "#/components/schemas/Escenario"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "llegadas",
+          "escenario"
+        ],
+        "title": "SimulateRequest"
+      },
+      "SimulateResponse": {
+        "properties": {
+          "escenario": {
+            "$ref": "#/components/schemas/EscenarioRes"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "escenario",
+          "meta"
+        ],
+        "title": "SimulateResponse"
+      },
+      "Tramo": {
+        "properties": {
+          "desde_min": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Desde Min",
+            "description": "Inicio del tramo, minutos desde la apertura"
+          },
+          "hasta_min": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Hasta Min"
+          },
+          "lambda_h": {
+            "type": "number",
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "title": "Lambda H",
+            "description": "Tasa de llegada (vehículos/hora)"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "desde_min",
+          "hasta_min",
+          "lambda_h"
+        ],
+        "title": "Tramo"
+      },
+      "Triangular": {
+        "properties": {
+          "dist": {
+            "type": "string",
+            "const": "triangular",
+            "title": "Dist",
+            "default": "triangular"
+          },
+          "min": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Min"
+          },
+          "moda": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Moda"
+          },
+          "max": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Max"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "min",
+          "moda",
+          "max"
+        ],
+        "title": "Triangular"
+      },
+      "Uniforme": {
+        "properties": {
+          "dist": {
+            "type": "string",
+            "const": "uniforme",
+            "title": "Dist",
+            "default": "uniforme"
+          },
+          "min": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Min"
+          },
+          "max": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Max"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "min",
+          "max"
+        ],
+        "title": "Uniforme"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "Vehiculos": {
+        "properties": {
+          "prob_diesel": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Prob Diesel",
+            "default": 0.3
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Vehiculos"
+      }
+    }
+  }
+}
