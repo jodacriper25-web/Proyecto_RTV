@@ -1,12 +1,13 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { api, ApiError, normalizarUrl } from '../../api/client';
 import { DistEditor } from '../../components/DistEditor';
 import { ScenarioEditor } from '../../components/ScenarioEditor';
-import { Aviso, Boton, CampoNumero, Card, Chip, FilaChips, Stepper, Titulo, s as ui } from '../../components/ui';
+import { Aviso, Boton, CampoNumero, Card, Chip, FilaChips, Separador, Stepper, Titulo, s as ui } from '../../components/ui';
 import { useApp } from '../../state/AppState';
-import { colorEscenario, color, esp } from '../../theme';
+import { colorEscenario, color, esp, radios, sombra } from '../../theme';
 import type { Config, DistSimple } from '../../types/contract';
 import { hora, num } from '../../utils/format';
 
@@ -59,7 +60,7 @@ export default function Configuracion() {
       <ScrollView contentContainerStyle={st.scroll} keyboardShouldPersistTaps="handled">
         {/* --- Conexión ----------------------------------------------------------------- */}
         <Card>
-          <Titulo sub="La PC con el backend y el celular deben estar en la misma red Wi-Fi.">Backend</Titulo>
+          <Titulo icono="server-outline" sub="La PC con el backend y el celular deben estar en la misma red Wi-Fi.">Backend</Titulo>
           <Text style={ui.etiqueta}>URL base</Text>
           <TextInput
             value={app.baseUrl}
@@ -76,23 +77,28 @@ export default function Configuracion() {
             <View style={{ flex: 1 }}><Boton titulo="Probar conexión" variante="secundario" icono="pulse" onPress={probar} cargando={probando} /></View>
             <View style={{ flex: 1 }}><Boton titulo="Valores del servidor" variante="secundario" icono="cloud-download-outline" onPress={restaurar} cargando={app.cargandoDefaults} /></View>
           </View>
-          {prueba ? <View style={{ marginTop: esp.m }}><Aviso tipo={prueba.ok ? 'exito' : 'error'} titulo={prueba.msg} detalles={prueba.detalles} /></View> : null}
+          {prueba ? <View style={{ marginTop: esp.m, marginBottom: -esp.m }}><Aviso tipo={prueba.ok ? 'exito' : 'error'} titulo={prueba.msg} detalles={prueba.detalles} /></View> : null}
         </Card>
 
         {!config ? (
           app.errorDefaults ? (
             <Aviso tipo="error" titulo={`No se pudo cargar la configuración inicial. ${app.errorDefaults.message}`} detalles={app.errorDefaults.detalles}>
-              <View style={{ marginTop: esp.s }}><Boton titulo="Reintentar" icono="refresh" onPress={() => void app.cargarDefaults()} /></View>
+              <View style={{ alignSelf: 'flex-start' }}>
+                <Boton titulo="Reintentar" icono="refresh" compacto onPress={() => void app.cargarDefaults()} />
+              </View>
             </Aviso>
           ) : (
-            <View style={st.centro}><ActivityIndicator size="large" color={color.acento} /><Text style={ui.sub}>Cargando configuración del backend…</Text></View>
+            <Card style={st.centro}>
+              <ActivityIndicator size="large" color={color.acento} />
+              <Text style={ui.sub}>Cargando configuración del backend…</Text>
+            </Card>
           )
         ) : (
           <>
             <ParametrosGenerales config={config} editar={app.editar} />
 
             {/* --- Escenarios ----------------------------------------------------------- */}
-            <Titulo sub="Toca un escenario para editarlo. El color identifica al escenario en todas las gráficas.">Escenarios</Titulo>
+            <Titulo nivel="seccion" icono="layers-outline" sub="Toca un escenario para editarlo. El color identifica al escenario en todas las gráficas.">Escenarios</Titulo>
             <FilaChips>
               {config.escenarios.map((e, i) => (
                 <Chip key={e.id} texto={`${e.id} · ${e.nombre}`} activo={i === escSel} punto={colorEscenario(ids, e.id)} onPress={() => setEscSel(i)} />
@@ -122,7 +128,7 @@ function ParametrosGenerales({ config, editar }: { config: Config; editar: (f: (
   const tramos = config.llegadas.tramos ?? [];
   return (
     <Card>
-      <Titulo sub="Comunes a todos los escenarios (así la comparación es justa).">Parámetros de la simulación</Titulo>
+      <Titulo icono="settings-outline" sub="Comunes a todos los escenarios (así la comparación es justa).">Parámetros de la simulación</Titulo>
       <View style={st.wrap}>
         <CampoNumero etiqueta="Réplicas" valor={sim.replicas} entero min={2} max={500} onCambio={(v) => editar((c) => { c.simulacion.replicas = v; })} />
         <CampoNumero etiqueta="Semilla" valor={sim.semilla} entero min={0} max={4294967295} ancho={120} onCambio={(v) => editar((c) => { c.simulacion.semilla = v; })} />
@@ -132,6 +138,7 @@ function ParametrosGenerales({ config, editar }: { config: Config; editar: (f: (
           onCambio={(v) => editar((c) => { c.vehiculos.prob_diesel = v / 100; })} />
       </View>
 
+      <Separador />
       <Text style={st.subtitulo}>Llegadas (vehículos por hora)</Text>
       {config.llegadas.tipo === 'poisson' ? (
         <CampoNumero etiqueta="Tasa constante" valor={config.llegadas.lambda_h ?? 0} min={0} max={1000} sufijo="veh/h"
@@ -145,10 +152,19 @@ function ParametrosGenerales({ config, editar }: { config: Config; editar: (f: (
         </View>
       )}
 
+      <Separador />
       <Text style={st.subtitulo}>Abandono en la cola de caja</Text>
-      <View style={[st.fila, { marginBottom: esp.s }]}>
-        <Switch value={ab.activo} onValueChange={(v) => editar((c) => { c.abandono.activo = v; })} accessibilityLabel="Abandono activo" />
-        <Text style={{ color: color.tinta }}>{ab.activo ? 'Activo' : 'Desactivado'}</Text>
+      <View style={[st.filaSwitch, ab.activo && st.filaSwitchActiva]}>
+        <Ionicons name={ab.activo ? 'walk-outline' : 'remove-circle-outline'} size={18} color={ab.activo ? color.acento : color.tinta2} />
+        <Text style={[st.switchTxt, ab.activo && { color: color.acento }]}>{ab.activo ? 'Activo' : 'Desactivado'}</Text>
+        <Switch
+          value={ab.activo}
+          onValueChange={(v) => editar((c) => { c.abandono.activo = v; })}
+          accessibilityLabel="Abandono activo"
+          trackColor={{ true: color.acento, false: color.eje }}
+          thumbColor={color.superficie}
+          {...(Platform.OS === 'web' ? { activeThumbColor: color.superficie } : {})}
+        />
       </View>
       {ab.activo ? (
         <>
@@ -161,6 +177,7 @@ function ParametrosGenerales({ config, editar }: { config: Config; editar: (f: (
         </>
       ) : null}
 
+      <Separador />
       <Text style={st.subtitulo}>Pesos para elegir el mejor escenario</Text>
       <View style={st.wrap}>
         {([
@@ -215,21 +232,27 @@ function BarraEjecutar() {
   return (
     <View style={st.barra}>
       {ejecucion.estado === 'error' ? (
-        <Aviso tipo="error" titulo={ejecucion.error.message} detalles={ejecucion.error.detalles.slice(0, 6)} />
+        <View style={{ marginBottom: -esp.s }}>
+          <Aviso tipo="error" titulo={ejecucion.error.message} detalles={ejecucion.error.detalles.slice(0, 6)} />
+        </View>
       ) : null}
       {ejecutando ? (
-        <View style={st.fila}>
+        <View style={st.ejecutando} accessibilityLiveRegion="polite">
           <ActivityIndicator color={color.acento} />
-          <Text style={{ flex: 1, color: color.tinta }}>
-            Simulando {n} escenarios × {r} réplicas… {seg} s
-          </Text>
-          <Boton titulo="Cancelar" variante="peligro" onPress={cancelar} />
+          <View style={{ flex: 1 }}>
+            <Text style={st.ejecutandoTitulo}>Simulando…</Text>
+            <Text style={st.ejecutandoSub}>{n} escenarios × {r} réplicas · {seg} s</Text>
+          </View>
+          <Boton titulo="Cancelar" variante="peligro" icono="close" compacto onPress={cancelar} />
         </View>
       ) : (
         <>
           <Boton titulo="Ejecutar comparación" icono="play" onPress={() => void ejecutar()} deshabilitado={!config} />
           {resultado && resultadoDesactualizado ? (
-            <Text style={st.nota}>Cambiaste parámetros desde la última ejecución ({num(n, 0)} escenarios).</Text>
+            <View style={st.notaFila}>
+              <Ionicons name="information-circle-outline" size={14} color={color.aviso} />
+              <Text style={st.nota}>Cambiaste parámetros desde la última ejecución ({num(n, 0)} escenarios).</Text>
+            </View>
           ) : null}
         </>
       )}
@@ -238,13 +261,28 @@ function BarraEjecutar() {
 }
 
 const st = StyleSheet.create({
-  scroll: { padding: esp.l, paddingBottom: esp.xl * 2 },
+  scroll: { padding: esp.l, paddingBottom: esp.xxl * 2 },
   fila: { flexDirection: 'row', alignItems: 'center', gap: esp.s },
   wrap: { flexDirection: 'row', flexWrap: 'wrap' },
-  centro: { alignItems: 'center', padding: esp.xl, gap: esp.m },
-  subtitulo: { fontSize: 14, fontWeight: '600', color: color.tinta, marginTop: esp.m, marginBottom: esp.s },
-  barra: {
-    padding: esp.m, backgroundColor: color.superficie, borderTopWidth: 1, borderTopColor: color.borde, gap: esp.s,
+  centro: { alignItems: 'center', paddingVertical: esp.xxl, gap: esp.m },
+  subtitulo: { fontSize: 15, fontWeight: '700', color: color.tinta, marginBottom: esp.m },
+  filaSwitch: {
+    flexDirection: 'row', alignItems: 'center', gap: esp.s, marginBottom: esp.m,
+    paddingVertical: esp.s, paddingHorizontal: esp.m, borderRadius: radios.m,
+    borderWidth: 1, borderColor: color.borde, backgroundColor: color.superficieAlt,
   },
-  nota: { fontSize: 12, color: color.tinta2, textAlign: 'center' },
+  filaSwitchActiva: { borderColor: color.acentoBorde, backgroundColor: color.acentoSuave },
+  switchTxt: { flex: 1, fontSize: 15, fontWeight: '600', color: color.tinta2 },
+  barra: {
+    paddingHorizontal: esp.l, paddingTop: esp.m, paddingBottom: esp.m, backgroundColor: color.superficie,
+    borderTopWidth: 1, borderTopColor: color.borde, gap: esp.s, ...sombra.barraInferior,
+  },
+  ejecutando: {
+    flexDirection: 'row', alignItems: 'center', gap: esp.m, padding: esp.m, borderRadius: radios.m,
+    backgroundColor: color.acentoSuave, borderWidth: 1, borderColor: color.acentoBorde,
+  },
+  ejecutandoTitulo: { fontSize: 15, fontWeight: '700', color: color.acento },
+  ejecutandoSub: { fontSize: 13, color: color.tinta, fontVariant: ['tabular-nums'], marginTop: 1 },
+  notaFila: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
+  nota: { fontSize: 12, color: color.aviso, textAlign: 'center', flexShrink: 1 },
 });

@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -8,9 +9,9 @@ import { LineaCola } from '../../components/charts/LineaCola';
 import { UtilizacionServidores } from '../../components/charts/UtilizacionServidores';
 import { Recomendacion } from '../../components/resultados/Recomendacion';
 import { TablaMetricas } from '../../components/resultados/TablaMetricas';
-import { Aviso, Boton, Card, Chip, FilaChips, Titulo } from '../../components/ui';
+import { Aviso, Boton, Card, Chip, FilaChips, Insignia, Titulo } from '../../components/ui';
 import { useApp } from '../../state/AppState';
-import { color, colorEscenario, esp } from '../../theme';
+import { color, colorEscenario, esp, radios } from '../../theme';
 import type { EscenarioRes, Estimado } from '../../types/contract';
 import { num, pct } from '../../utils/format';
 
@@ -48,10 +49,13 @@ export default function Resultados() {
 
   if (!resultado) {
     return (
-      <View style={[st.vacio]}>
-        <Text style={st.vacioTitulo}>Aún no hay resultados</Text>
-        <Text style={st.vacioTxt}>Configura los escenarios y ejecuta la comparación.</Text>
-        <Boton titulo="Ir a configuración" icono="options" onPress={() => router.navigate('/')} />
+      <View style={st.vacio}>
+        <View style={st.vacioCaja}>
+          <View style={st.vacioIcono}><Ionicons name="bar-chart-outline" size={30} color={color.acento} /></View>
+          <Text style={st.vacioTitulo}>Aún no hay resultados</Text>
+          <Text style={st.vacioTxt}>Configura los escenarios y ejecuta la comparación.</Text>
+          <Boton titulo="Ir a configuración" icono="options" onPress={() => router.navigate('/')} />
+        </View>
       </View>
     );
   }
@@ -65,22 +69,28 @@ export default function Resultados() {
 
   return (
     <ScrollView style={{ backgroundColor: color.plano }} contentContainerStyle={st.scroll}>
-      <Text style={st.meta}>
-        {res.escenarios.length} escenarios · {res.meta.replicas} réplicas · semilla {res.meta.semilla} · jornada {req.simulacion.apertura}–{req.simulacion.cierre_admision} · calculado en {num(res.meta.duracion_calculo_ms / 1000, 1)} s
-      </Text>
+      <View style={st.meta} accessibilityLabel="Datos de la ejecución">
+        <Insignia icono="layers-outline" texto={`${res.escenarios.length} escenarios`} />
+        <Insignia icono="repeat-outline" texto={`${res.meta.replicas} réplicas`} />
+        <Insignia icono="key-outline" texto={`semilla ${res.meta.semilla}`} />
+        <Insignia icono="time-outline" texto={`jornada ${req.simulacion.apertura}–${req.simulacion.cierre_admision}`} />
+        <Insignia icono="stopwatch-outline" texto={`calculado en ${num(res.meta.duracion_calculo_ms / 1000, 1)} s`} />
+      </View>
       {resultadoDesactualizado ? (
-        <Aviso tipo="info" titulo="La configuración cambió después de esta ejecución. Estos resultados corresponden a los parámetros anteriores." />
+        <Aviso tipo="aviso" titulo="La configuración cambió después de esta ejecución. Estos resultados corresponden a los parámetros anteriores." />
       ) : null}
 
       <Recomendacion res={res} />
 
+      <Titulo nivel="seccion" icono="analytics-outline" sub="Valores medios de las réplicas con su intervalo de confianza.">Resultados por escenario</Titulo>
+
       <Card>
-        <Titulo sub="Las 9 métricas exigidas por el proyecto, por escenario.">Métricas obligatorias</Titulo>
+        <Titulo icono="grid-outline" sub="Las 9 métricas exigidas por el proyecto, por escenario.">Métricas obligatorias</Titulo>
         <TablaMetricas escenarios={res.escenarios} apertura={req.simulacion.apertura} nivel={nivel} />
       </Card>
 
       <Card>
-        <Titulo sub="Elige la métrica. ★ = escenario recomendado.">Comparación entre escenarios</Titulo>
+        <Titulo icono="bar-chart-outline" sub="Elige la métrica. ★ = escenario recomendado.">Comparación entre escenarios</Titulo>
         <FilaChips>
           {METRICAS.map((x) => <Chip key={x.clave} texto={x.titulo} activo={x.clave === metrica} onPress={() => setMetrica(x.clave)} />)}
         </FilaChips>
@@ -96,7 +106,7 @@ export default function Resultados() {
       </Card>
 
       <Card>
-        <Titulo sub="Vehículos esperando a lo largo de la jornada (promedio entre réplicas).">Cola en el tiempo</Titulo>
+        <Titulo icono="trending-up-outline" sub="Vehículos esperando a lo largo de la jornada (promedio entre réplicas).">Cola en el tiempo</Titulo>
         <FilaChips>
           <Chip texto="Todas las colas" activo={vistaCola === 'total'} onPress={() => setVistaCola('total')} />
           {estaciones.map((est) => (
@@ -115,7 +125,7 @@ export default function Resultados() {
         />
       </Card>
 
-      <Titulo sub="Elige un escenario para ver la carga de cada servidor y la distribución de la espera.">Detalle por escenario</Titulo>
+      <Titulo nivel="seccion" icono="search-outline" sub="Elige un escenario para ver la carga de cada servidor y la distribución de la espera.">Detalle por escenario</Titulo>
       <FilaChips>
         {res.escenarios.map((e) => (
           <Chip key={e.id} texto={etiqueta(e)} punto={colorEscenario(ids, e.id)} activo={e.id === detalle.id} onPress={() => setEscDetalle(e.id)} />
@@ -123,14 +133,14 @@ export default function Resultados() {
       </FilaChips>
 
       <Card>
-        <Titulo sub={`${etiqueta(detalle)} · cuello de botella: ${detalle.por_estacion.find((x) => x.id === res.comparacion.cuello_botella[detalle.id]?.estacion)?.nombre ?? '—'}`}>
+        <Titulo icono="speedometer-outline" sub={`${etiqueta(detalle)} · cuello de botella: ${detalle.por_estacion.find((x) => x.id === res.comparacion.cuello_botella[detalle.id]?.estacion)?.nombre ?? '—'}`}>
           Utilización de cada servidor
         </Titulo>
         <UtilizacionServidores estaciones={detalle.por_estacion} colorSerie={colorEscenario(ids, detalle.id)} nivel={nivel} />
       </Card>
 
       <Card>
-        <Titulo sub={`${etiqueta(detalle)} · vehículos atendidos de todas las réplicas`}>Distribución de la espera</Titulo>
+        <Titulo icono="hourglass-outline" sub={`${etiqueta(detalle)} · vehículos atendidos de todas las réplicas`}>Distribución de la espera</Titulo>
         <Histograma
           bordes={detalle.series.histograma_espera.bordes}
           frecuencias={detalle.series.histograma_espera.frecuencias}
@@ -139,15 +149,23 @@ export default function Resultados() {
       </Card>
 
       <Card>
-        <Titulo sub={`Semiamplitud relativa del IC del tiempo en el sistema (objetivo ≤ ${pct(res.escenarios[0].precision.objetivo, 0)}).`}>Precisión de la simulación</Titulo>
-        {res.escenarios.map((e) => {
+        <Titulo icono="shield-checkmark-outline" sub={`Semiamplitud relativa del IC del tiempo en el sistema (objetivo ≤ ${pct(res.escenarios[0].precision.objetivo, 0)}).`}>Precisión de la simulación</Titulo>
+        {res.escenarios.map((e, i) => {
           const p = e.precision;
           const ok = p.semiamplitud_relativa <= p.objetivo;
           return (
-            <Text key={e.id} style={st.precision}>
-              {ok ? '✓' : '⚠'} {etiqueta(e)}: ±{pct(p.semiamplitud_relativa)}
-              {ok ? '' : ` — se recomiendan ${p.replicas_recomendadas} réplicas`}
-            </Text>
+            <View key={e.id} style={[st.precision, i > 0 && st.precisionBorde]}>
+              <View style={[st.marca, { backgroundColor: colorEscenario(ids, e.id) }]} />
+              <View style={{ flex: 1 }}>
+                <Text style={st.precisionNombre}>{etiqueta(e)}</Text>
+                {ok ? null : <Text style={st.precisionNota}>Se recomiendan {p.replicas_recomendadas} réplicas</Text>}
+              </View>
+              <Insignia
+                tipo={ok ? 'exito' : 'aviso'}
+                icono={ok ? 'checkmark-circle' : 'warning'}
+                texto={`±${pct(p.semiamplitud_relativa)}`}
+              />
+            </View>
           );
         })}
       </Card>
@@ -156,10 +174,22 @@ export default function Resultados() {
 }
 
 const st = StyleSheet.create({
-  scroll: { padding: esp.l, paddingBottom: esp.xl * 2 },
-  meta: { fontSize: 12, color: color.tinta2, marginBottom: esp.m },
-  vacio: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: esp.xl, gap: esp.m, backgroundColor: color.plano },
+  scroll: { padding: esp.l, paddingBottom: esp.xxl * 2 },
+  meta: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: esp.l },
+  vacio: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: esp.xl, backgroundColor: color.plano },
+  vacioCaja: {
+    alignItems: 'center', gap: esp.m, padding: esp.xl, maxWidth: 360, width: '100%',
+    backgroundColor: color.superficie, borderRadius: radios.l, borderWidth: 1, borderColor: color.borde,
+  },
+  vacioIcono: {
+    width: 60, height: 60, borderRadius: 30, backgroundColor: color.acentoSuave,
+    alignItems: 'center', justifyContent: 'center',
+  },
   vacioTitulo: { fontSize: 18, fontWeight: '700', color: color.tinta },
-  vacioTxt: { fontSize: 14, color: color.tinta2, textAlign: 'center' },
-  precision: { fontSize: 13, color: color.tinta, marginBottom: 4 },
+  vacioTxt: { fontSize: 14, color: color.tinta2, textAlign: 'center', lineHeight: 20 },
+  precision: { flexDirection: 'row', alignItems: 'center', gap: esp.s, paddingVertical: esp.s },
+  precisionBorde: { borderTopWidth: 1, borderTopColor: color.rejilla },
+  marca: { width: 12, height: 12, borderRadius: 3 },
+  precisionNombre: { fontSize: 14, color: color.tinta, fontWeight: '600' },
+  precisionNota: { fontSize: 12, color: color.aviso, marginTop: 2 },
 });
